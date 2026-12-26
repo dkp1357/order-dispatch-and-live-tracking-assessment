@@ -7,6 +7,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the system diagram, data model, and e
 ## Quick Start
 
 ### Backend (Docker Compose)
+
 ```bash
 cp .env.example .env
 docker compose up --build -d
@@ -16,6 +17,7 @@ docker compose up --build -d
 - Health checks: `http://localhost:8000/health` and `http://localhost:8000/api/health` (checks Redis & PostgreSQL)
 
 ### Frontend Console
+
 ```bash
 cd frontend
 cp .env.example .env
@@ -30,7 +32,7 @@ Runs at `http://localhost:5173` and proxies `/api` and `/health` to `VITE_API_UR
 Templates are provided in [`.env.example`](.env.example) (backend) and [`frontend/.env.example`](frontend/.env.example) (frontend).
 
 | Variable | Service | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `DATABASE_URL` | Backend | Async PostgreSQL connection string |
 | `REDIS_URL` | Backend | Redis URL (GEO, Streams, Pub/Sub, Lua rate limiter) |
 | `JWT_SECRET` | Backend | Signing key for JWT bearer tokens |
@@ -45,18 +47,20 @@ Templates are provided in [`.env.example`](.env.example) (backend) and [`fronten
 No hardcoded production credentials are committed. Create test actors on demand:
 
 1. **Automated Eval / Quick Start** (requires `EVAL_MODE=true`):
+
    ```bash
    curl -X POST http://localhost:8000/api/eval/actors \
      -H "Content-Type: application/json" \
      -d '{"riders": 3, "restaurants": 1, "customers": 1, "near": {"lat": 12.9716, "lng": 77.5946}, "rider_capacity": 2}'
    ```
+
    Returns ready-to-use JWT tokens for every created `rider`, `restaurant`, and `customer`.
 2. **Standard Auth**: Register via `POST /api/auth/register` (`customer`, `restaurant`, `rider`, `admin`) and log in via `POST /api/auth/login`.
 
 ## Feature Status
 
 | Requirement | Status | Notes |
-|---|---|---|
+| --- | --- | --- |
 | **M1** Auth & roles | Done | JWT (`customer`, `restaurant`, `rider`, `admin`), consistent error JSON |
 | **M2** Order state machine & idempotency | Done | `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED` + role-scoped `CANCELLED`, `Idempotency-Key` |
 | **M3** Rider locations & offline detection | Done | Redis GEO + `riders:last_seen` ZSET; silent > 60s marked offline |
@@ -76,7 +80,7 @@ No hardcoded production credentials are committed. Create test actors on demand:
   - Draft the implementation plan and modular FastAPI architecture (`core/`, `db/`, `modules/`).
   - Generate boilerplate for SQLAlchemy models, Alembic migrations, Redis Lua token-bucket middleware, SSE streaming, unit/race tests, and the React/TS ops console.
   - Refactor hardcoded URLs/CORS to env-driven configuration for Render & Netlify.
-- Verified locally with `ruff check`, `alembic upgrade head`, `pytest -v` (live PostgreSQL 16 + Redis 7), `npm run build`, and `oxlint`.
+- Verified locally with `ruff check`, `alembic upgrade head`, `pytest -v` (live PostgreSQL + Redis), `npm run build`, and `oxlint`.
 
 ## Development & Tests
 

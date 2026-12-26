@@ -15,8 +15,8 @@ flowchart LR
         WORKER[Async Dispatch Worker + Sweepers]
     end
 
-    MOD <--> PG[(PostgreSQL 16)]
-    MOD <--> RD[(Redis 7: GEO, Streams, Pub/Sub, Lua)]
+    MOD <--> PG[(PostgreSQL)]
+    MOD <--> RD[(Redis: GEO, Streams, Pub/Sub, Lua)]
     WORKER <--> RD
     WORKER <--> PG
     MOD -->|Tool Calls| GROQ[Groq LLM: openai/gpt-oss-120b]
