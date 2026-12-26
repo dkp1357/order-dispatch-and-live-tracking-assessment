@@ -47,6 +47,7 @@ async def client() -> AsyncClient:
     get_settings.cache_clear()
     app = create_app()
     async with app.router.lifespan_context(app):
+        await app.state.redis.delete("riders:geo", "riders:last_seen")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             yield ac
 
@@ -240,19 +241,24 @@ async def test_accept_after_timeout_rejected_and_redispatched(client: AsyncClien
     assert late_res.status_code == 409
     assert late_res.json()["error"]["code"] == "OFFER_EXPIRED"
 
-    # Re-dispatch should pick the second rider
+    # Re-dispatch should pick a different rider (never the expired first_rider)
     async with AsyncSessionLocal() as db:
         await expire_timed_out_offers(db, redis)
         offered_second = await dispatch_order(db, redis, uuid.UUID(order_id))
         assert offered_second is True
 
-    second_rider = [r for r in riders if r["id"] != first_rider["id"]][0]
-    o_res = await client.get(
-        f"/api/riders/{second_rider['id']}/offers",
-        headers={"Authorization": f"Bearer {second_rider['token']}"},
-    )
-    assert len(o_res.json()["offers"]) == 1
-    assert o_res.json()["offers"][0]["order_id"] == order_id
+    async with AsyncSessionLocal() as db:
+        from sqlalchemy import select
+
+        res = await db.execute(
+            select(DispatchOffer).where(
+                DispatchOffer.order_id == uuid.UUID(order_id),
+                DispatchOffer.status == "PENDING",
+            )
+        )
+        new_offer = res.scalar_one_or_none()
+        assert new_offer is not None
+        assert str(new_offer.rider_id) != first_rider["id"]
     await redis.aclose()
 
 
