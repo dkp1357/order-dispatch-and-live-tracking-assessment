@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
@@ -23,6 +24,7 @@ from backend.modules.auth.router import router as auth_router
 from backend.modules.orders.router import router as orders_router
 from backend.modules.payments.router import router as payments_router
 from backend.modules.riders.router import router as riders_router
+from backend.modules.support.router import router as support_router
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
@@ -55,11 +57,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    cors_origins = settings.cors_origins_list
+    allow_wildcard = "*" in cors_origins
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
+        allow_origins=cors_origins,
+        allow_credentials=not allow_wildcard,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
     app.add_middleware(TokenBucketRateLimitMiddleware)
@@ -74,26 +78,42 @@ def create_app() -> FastAPI:
     app.include_router(orders_router)
     app.include_router(riders_router)
     app.include_router(payments_router)
+    app.include_router(support_router)
 
     if settings.eval_mode:
         from backend.modules.eval.router import router as eval_router
 
         app.include_router(eval_router)
 
-    @app.get("/health", tags=["health"])
-    async def health(request: Request) -> dict:
+    async def _health_payload(request: Request) -> dict:
         redis_ok = False
+        db_ok = False
         try:
             redis_ok = bool(await request.app.state.redis.ping())
         except Exception:
             redis_ok = False
+        try:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            db_ok = True
+        except Exception:
+            db_ok = False
         return {
-            "status": "ok" if redis_ok else "degraded",
+            "status": "ok" if (redis_ok and db_ok) else "degraded",
             "service": settings.app_name,
             "version": settings.app_version,
             "redis": "up" if redis_ok else "down",
+            "database": "up" if db_ok else "down",
             "eval_mode": settings.eval_mode,
         }
+
+    @app.get("/health", tags=["health"])
+    async def health(request: Request) -> dict:
+        return await _health_payload(request)
+
+    @app.get("/api/health", tags=["health"])
+    async def api_health(request: Request) -> dict:
+        return await _health_payload(request)
 
     return app
 

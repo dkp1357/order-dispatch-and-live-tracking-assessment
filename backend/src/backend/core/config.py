@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     app_name: str = "Tomato Dispatch API"
     app_version: str = "0.1.0"
     environment: str = "development"
+    cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Database & Redis
     database_url: str = "postgresql+asyncpg://tomato:tomato@localhost:5432/tomato"
@@ -55,12 +56,22 @@ class Settings(BaseSettings):
     batching_pickup_proximity_km: float = 1.5
     surge_enabled: bool = True
 
-    # Future M7 AI Support (deferred)
+    # M7 AI Support (Groq)
     groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
 
     @property
     def dispatch_radii_list(self) -> list[float]:
         return [float(x.strip()) for x in self.dispatch_radii_km.split(",") if x.strip()]
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.cors_allowed_origins.split(",")
+            if origin.strip()
+        ]
 
 
 @lru_cache

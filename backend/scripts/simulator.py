@@ -247,7 +247,7 @@ async def main() -> None:
     p50 = latencies[len(latencies) // 2] if latencies else 0.0
     p95 = latencies[int(len(latencies) * 0.95)] if latencies else 0.0
 
-    print("=== Tomato Simulator Summary ===")
+    print("Tomato Simulator Summary")
     print(f"orders_created={stats['orders_created']}")
     print(f"accepted_offers={stats['accepted_offers']}")
     print(f"delivered={stats['delivered']}")
